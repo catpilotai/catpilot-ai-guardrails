@@ -380,7 +380,10 @@ class ManagedSourcesTests(unittest.TestCase):
         self.prefs = self.tmp / "managed-preferences"
         self.prefs.mkdir()
         (self.tmp / "home").mkdir()
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith("CATPILOT_")}
+        # As the other harnesses do: keep the runner's own settings (CI sets CATPILOT_ALLOW_UNPROTECTED_PYTHON for its
+        # shared interpreter), drop evidence and layout overrides, and set the two source paths below.
+        dropped = ("CATPILOT_PACKAGE_TREE", "CATPILOT_REMOTE_SETTINGS", "CATPILOT_MANAGED_PREFS_DIR")
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("CATPILOT_EVIDENCE") and k not in dropped}
         self.env.update(
             {
                 "CATPILOT_ALLOW_NONROOT": "1",
