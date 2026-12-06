@@ -16,13 +16,18 @@
 # evidence path, a wrapper or an env file writes its probe lines where those send them (one naming syslog is
 # skipped); a company-rules command that is not exactly install.sh's is not run.
 #
+# It also reads the managed sources Claude Code ranks above managed-settings.json that it can see on this machine:
+# this user's cache of claude.ai managed settings and, on macOS, an MDM profile. When one of them delivers a policy key
+# and the highest of them does not set "managedSourcesBehavior": "merge", Claude Code skips the file, so its hooks never
+# run: that is a failure. Settings claude.ai has not yet delivered to this user cannot be seen here.
+#
 # It runs the hooks directly, not through Claude Code, so it proves nothing about what a session does:
 # Claude Code's own PATH can differ from this shell's, and only a session shows the host applying a deny.
 # The behavioral checks (a denied command, a server lookup, a skill load) are in docs/DEPLOY_ORG.md.
 set -uo pipefail
 case "$(uname -s)" in
-  Darwin) DEFAULT_CC_DIR="/Library/Application Support/ClaudeCode" ;;
-  Linux) DEFAULT_CC_DIR="/etc/claude-code" ;;
+  Darwin) DEFAULT_CC_DIR="/Library/Application Support/ClaudeCode"; DEFAULT_MANAGED_PREFS="/Library/Managed Preferences" ;;
+  Linux) DEFAULT_CC_DIR="/etc/claude-code"; DEFAULT_MANAGED_PREFS="" ;;
   *) echo "unsupported OS: $(uname -s)" >&2; exit 2 ;;
 esac
 CC_DIR="${CATPILOT_CC_DIR:-$DEFAULT_CC_DIR}"
@@ -32,6 +37,11 @@ COPILOT_DIR="${CATPILOT_COPILOT_DIR:-/etc/github-copilot}"
 no_trailing_slash() { local d="$1"; while [ "${d%/}" != "$d" ]; do d="${d%/}"; done; printf '%s' "${d:-/}"; }
 CC_DIR="$(no_trailing_slash "$CC_DIR")"; CODEX_DIR="$(no_trailing_slash "$CODEX_DIR")"
 COPILOT_DIR="$(no_trailing_slash "$COPILOT_DIR")"
+# The managed sources Claude Code ranks above managed-settings.json: this user's cache of the claude.ai managed settings
+# (the path in the vendor's server-managed settings documentation) and the com.anthropic.claudecode MDM profile.
+# CATPILOT_REMOTE_SETTINGS and CATPILOT_MANAGED_PREFS_DIR (empty for none) point the check elsewhere.
+REMOTE_SETTINGS="${CATPILOT_REMOTE_SETTINGS:-$HOME/.claude/remote-settings.json}"
+MANAGED_PREFS_DIR="${CATPILOT_MANAGED_PREFS_DIR-$DEFAULT_MANAGED_PREFS}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=interpreter.sh
 . "$HERE/interpreter.sh" || { echo "interpreter.sh is not beside verify.sh: run verify.sh from a checkout" >&2; exit 2; }
@@ -196,6 +206,75 @@ check_wiring() {
   [ "$seen_write" -eq 1 ] || fail "managed-settings.json does not run pretooluse-write-secrets.py (install.sh prints the hooks block to merge when the file already existed)"
 }
 
+# Reads the managed sources Claude Code ranks above managed-settings.json, highest first: the cached claude.ai managed
+# settings, then the MDM profile (device level, then this user's). Claude Code applies only the highest source that
+# delivers a policy key, unless the highest source carrying a policy key or managedSourcesBehavior sets it to "merge"
+# (docs/DEPLOY_ORG.md, "When your organization also uses claude.ai managed settings"). Prints one line per source and
+# a verdict; the verdict is a FAIL line when the file is skipped.
+SOURCES_PY='
+import json, os, plistlib, sys
+remote, prefs_dir, user = sys.argv[1:4]
+CONTROL = ("managedSourcesBehavior", "wslInheritsWindowsSettings")
+def load(path, reader):
+    try:
+        with open(path, "rb") as fh:
+            data = reader(fh)
+    except FileNotFoundError:
+        return None
+    except Exception as exc:
+        print("note     %s could not be read (%s); /status in a session shows what Claude Code applies" % (path, type(exc).__name__))
+        return None
+    if not isinstance(data, dict):
+        print("note     %s does not hold a settings object; /status in a session shows what Claude Code applies" % path)
+        return None
+    return data
+def policy(settings):
+    return sorted(k for k in settings if k not in CONTROL)
+sources = []
+def add(label, remedy, settings):
+    sources.append((label, remedy, settings))
+    behavior = settings.get("managedSourcesBehavior", "unset, so first-wins")
+    print("found    %s: %d policy key(s), managedSourcesBehavior %s" % (label, len(policy(settings)), behavior))
+MERGE = "\"managedSourcesBehavior\": \"merge\""
+data = load(remote, json.load)
+if data is None:
+    print("absent   %s (no claude.ai managed settings cached for this user)" % remote)
+else:
+    add("the claude.ai managed settings cached at %s" % remote, "an organization owner sets %s in claude.ai" % MERGE, data)
+if prefs_dir:
+    paths = [os.path.join(prefs_dir, "com.anthropic.claudecode.plist"), os.path.join(prefs_dir, user, "com.anthropic.claudecode.plist")]
+    found = False
+    for path in paths:
+        data = load(path, plistlib.load)
+        if data is not None:
+            found = True
+            add("the MDM profile %s" % path, "add %s to the profile" % MERGE, data)
+    if not found:
+        print("absent   %s (no Claude Code MDM profile)" % paths[0])
+top = next((s for s in sources if policy(s[2])), None)
+governing = next((s for s in sources if policy(s[2]) or "managedSourcesBehavior" in s[2]), None)
+if top is None:
+    print("file     no managed source ranked above managed-settings.json delivers a policy key here, so Claude Code applies the file")
+elif governing[2].get("managedSourcesBehavior") == "merge":
+    print("merged   %s sets %s, so Claude Code adds the hooks in managed-settings.json to the policy" % (governing[0], MERGE))
+else:
+    which = "without %s" % MERGE if governing is top else "and %s, which decides, does not set %s" % (governing[0], MERGE)
+    print("FAIL     %s delivers policy keys %s, so Claude Code skips managed-settings.json and its hooks do not run. To"
+          " keep them, %s (docs/DEPLOY_ORG.md, \"When your organization also uses claude.ai managed settings\")"
+          % (top[0], which, governing[1]))
+'
+
+# check_sources: the managed sources above managed-settings.json. They decide only for the file at Claude Code's system
+# path, so with another managed dir the check runs only when CATPILOT_REMOTE_SETTINGS or CATPILOT_MANAGED_PREFS_DIR is set.
+check_sources() {
+  if [ "$CC_DIR" != "$DEFAULT_CC_DIR" ] && [ -z "${CATPILOT_REMOTE_SETTINGS+x}${CATPILOT_MANAGED_PREFS_DIR+x}" ]; then
+    echo "skipped  managed sources ranked above the file ($CC_DIR is not Claude Code's system path, $DEFAULT_CC_DIR)"; return
+  fi
+  if [ "$python_ok" -ne 1 ]; then echo "skipped  managed sources ranked above the file (no working interpreter)"; return; fi
+  count_report < <("$PYTHON_BIN" -c "$SOURCES_PY" "$REMOTE_SETTINGS" "$MANAGED_PREFS_DIR" "$(id -un)" 2>&1 \
+                     || echo "FAIL     the check of the managed sources above the file stopped with an error (above)")
+}
+
 echo "Interpreter for the hook commands (Claude Code uses its own PATH, which can differ from this shell's)"
 check_python
 echo
@@ -222,6 +301,7 @@ else
   for m in __init__ secrets write_secrets destructive evidence session_start; do check "$HOOK_DIR/catpilot_guard/$m.py"; done
 fi
 for s in "$CC_DIR"/.claude/skills/catpilot-*/SKILL.md; do [ -e "$s" ] && echo "present  $s"; done
+[ -e "$CC_DIR/managed-settings.json" ] && check_sources
 echo
 
 echo "Hooks, run directly on harmless probes"
