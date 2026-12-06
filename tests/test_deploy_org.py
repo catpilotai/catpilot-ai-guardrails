@@ -2,6 +2,8 @@
 
 import json
 import os
+import plistlib
+import pwd
 import shutil
 import subprocess
 import sys
@@ -361,6 +363,118 @@ class DeployOrgScriptTests(unittest.TestCase):
                 self.assertIn(f"FAIL     {hook_name} exited 2", verify.stdout)
                 self.assertNotIn(f"denies   {hook_name}:", verify.stdout)  # the Claude Code copy
             self.assertIn("load the catpilot_guard package", verify.stdout)
+
+
+class ManagedSourcesTests(unittest.TestCase):
+    """verify.sh reads the managed sources Claude Code ranks above managed-settings.json (the cached claude.ai managed
+    settings, then an MDM profile) and fails when Claude Code would skip the file. Fixtures stand in for both through
+    CATPILOT_REMOTE_SETTINGS and CATPILOT_MANAGED_PREFS_DIR."""
+
+    POLICY = {"permissions": {"deny": ["WebFetch"]}}
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+        self.remote = self.tmp / "remote-settings.json"
+        self.prefs = self.tmp / "managed-preferences"
+        self.prefs.mkdir()
+        (self.tmp / "home").mkdir()
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("CATPILOT_")}
+        self.env.update(
+            {
+                "CATPILOT_ALLOW_NONROOT": "1",
+                "CATPILOT_CC_DIR": str(self.tmp / "claude-code"),
+                "CATPILOT_CODEX_DIR": str(self.tmp / "codex"),
+                "CATPILOT_COPILOT_DIR": str(self.tmp / "copilot"),
+                "PYTHON_BIN": sys.executable,
+                "HOME": str(self.tmp / "home"),
+                "CATPILOT_REMOTE_SETTINGS": str(self.remote),
+                "CATPILOT_MANAGED_PREFS_DIR": str(self.prefs),
+            }
+        )
+        proc = subprocess.run(
+            ["bash", str(INSTALL_SH), "--server-url", "https://mcp.internal.example.org/mcp"],
+            env=self.env, capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def verify(self, env=None) -> subprocess.CompletedProcess:
+        return subprocess.run(["bash", str(VERIFY_SH)], env=env or self.env, capture_output=True, text=True, timeout=180)
+
+    def profile(self, settings, user=False):
+        directory = self.prefs / pwd.getpwuid(os.getuid()).pw_name if user else self.prefs
+        directory.mkdir(exist_ok=True)
+        with open(directory / "com.anthropic.claudecode.plist", "wb") as fh:
+            plistlib.dump(settings, fh, fmt=plistlib.FMT_BINARY)
+
+    def assertSkipped(self, verify, source, remedy):
+        self.assertNotEqual(verify.returncode, 0, verify.stdout)
+        fails = [line for line in verify.stdout.splitlines() if line.startswith("FAIL")]
+        self.assertEqual(len(fails), 1, verify.stdout)
+        self.assertIn(source, fails[0])
+        self.assertIn("skips managed-settings.json and its hooks do not run", fails[0])
+        self.assertIn(remedy, fails[0])
+
+    def test_no_managed_source_above_the_file(self):
+        verify = self.verify()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertIn(f"absent   {self.remote} (no claude.ai managed settings cached for this user)", verify.stdout)
+        self.assertIn("(no Claude Code MDM profile)", verify.stdout)
+        self.assertIn("file     no managed source ranked above managed-settings.json delivers a policy key", verify.stdout)
+
+    def test_claude_ai_settings_without_merge_skip_the_file(self):
+        self.remote.write_text(json.dumps(self.POLICY), encoding="utf-8")
+        verify = self.verify()
+        self.assertIn("found    the claude.ai managed settings cached at", verify.stdout)
+        self.assertIn("managedSourcesBehavior unset, so first-wins", verify.stdout)
+        self.assertSkipped(verify, "the claude.ai managed settings cached at", "an organization owner sets \"managedSourcesBehavior\": \"merge\" in claude.ai")
+
+    def test_claude_ai_settings_with_merge_keep_the_file(self):
+        self.remote.write_text(json.dumps({**self.POLICY, "managedSourcesBehavior": "merge"}), encoding="utf-8")
+        verify = self.verify()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertIn("merged   the claude.ai managed settings cached at", verify.stdout)
+        self.assertNotIn("FAIL", verify.stdout)
+
+    def test_a_source_with_only_control_keys_does_not_count(self):
+        self.remote.write_text(json.dumps({"managedSourcesBehavior": "first-wins"}), encoding="utf-8")
+        verify = self.verify()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertIn("file     no managed source ranked above managed-settings.json delivers a policy key", verify.stdout)
+
+    def test_an_mdm_profile_without_merge_skips_the_file(self):
+        for user in (False, True):
+            with self.subTest(user_level=user):
+                for old in self.prefs.rglob("com.anthropic.claudecode.plist"):
+                    old.unlink()
+                self.profile(self.POLICY, user=user)
+                self.assertSkipped(self.verify(), "the MDM profile", "add \"managedSourcesBehavior\": \"merge\" to the profile")
+
+    def test_merge_is_read_from_the_highest_source_that_carries_it(self):
+        # merge in claude.ai applies to the MDM profile below it, with or without policy keys of its own
+        self.remote.write_text(json.dumps({"managedSourcesBehavior": "merge"}), encoding="utf-8")
+        self.profile(self.POLICY)
+        verify = self.verify()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertIn("merged   the claude.ai managed settings cached at", verify.stdout)
+        # merge in the MDM profile has no effect under claude.ai settings that deliver policy keys without it
+        self.remote.write_text(json.dumps(self.POLICY), encoding="utf-8")
+        self.profile({**self.POLICY, "managedSourcesBehavior": "merge"})
+        self.assertSkipped(self.verify(), "the claude.ai managed settings cached at", "an organization owner sets \"managedSourcesBehavior\": \"merge\" in claude.ai")
+
+    def test_an_unreadable_cache_is_a_note_not_a_failure(self):
+        self.remote.write_text("not json", encoding="utf-8")
+        verify = self.verify()
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertIn(f"note     {self.remote} could not be read (JSONDecodeError)", verify.stdout)
+
+    def test_only_the_file_at_the_system_path_is_checked_by_default(self):
+        env = {k: v for k, v in self.env.items() if k not in ("CATPILOT_REMOTE_SETTINGS", "CATPILOT_MANAGED_PREFS_DIR")}
+        verify = self.verify(env)
+        self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        self.assertIn("skipped  managed sources ranked above the file", verify.stdout)
+        self.assertNotIn("no claude.ai managed settings cached", verify.stdout)
 
 
 class InterpreterTests(unittest.TestCase):
