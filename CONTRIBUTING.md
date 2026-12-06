@@ -20,6 +20,7 @@ You found the community scratching post.
 | Guidance for teams building an agent loop | PR the component under `src/skills/agentic/<id>/SKILL.md`; enforcement for a loop belongs in `hooks/harness/` |
 | False positive in an existing rule, or in a hook | PR a fix and bump `metadata.catpilot.version`; for a hook, add the case to `tests/test_hook.py`, `tests/test_write_hook.py`, or `tests/test_destructive_hook.py`, whichever one it is, as a must-block or must-allow case |
 | Add a control mapping (SOC 2, PCI-DSS, ISO 27001, NIST CSF, OWASP) | PR the component's frontmatter. Safe-building mappings are marked `mapping_review: pending`; a PR that reviews them should say what edition it checked against |
+| Review the AI-governance mapping (NIST AI RMF, ISO/IEC 42001) | PR [`docs/AI_GOVERNANCE_MAPPINGS.md`](./docs/AI_GOVERNANCE_MAPPINGS.md): mark each row you checked with the edition and your name; remove a row that does not hold up |
 | A host you verified (skill loads, hook blocks) | PR the tested-runtimes table in `docs/REFERENCE.md` with the host version, date, and what you observed; a verification note under `evals/reports/` is welcome |
 | A new evaluation scenario | PR `evals/scenarios/<id>.yaml`; every `must`/`must_not` id has to exist in `tools/eval.py` |
 | Bundler / target / validator / CI bug | PR `tools/` or `.github/workflows/` |

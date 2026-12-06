@@ -6,8 +6,14 @@ Releases from `2026.05.06` forward use [CalVer](https://calver.org) (`YYYY.MM.DD
 
 ## [Unreleased]
 
+### Added
+
+- **Where the guardrails sit in a security stack.** A new section of the [protection contract](docs/PROTECTION_CONTRACT.md#where-it-sits-in-a-security-stack) sets the repository next to identity, an AI gateway, egress controls, source control and CI, device management, logging and training: what it adds to each and what it leaves to it, and what prompt injection means for advice and for the hooks.
+- **A draft mapping to the NIST AI RMF and ISO/IEC 42001, not reviewed.** [`docs/AI_GOVERNANCE_MAPPINGS.md`](docs/AI_GOVERNANCE_MAPPINGS.md) maps the company rules file, the hooks, the server and the evidence log to AI RMF 1.0 subcategories (quoted from NIST AI 100-1) and to ISO/IEC 42001:2023 Annex A control titles (the standard's text was not consulted). Each row says how far the mechanism goes and what stays with the organization. It stays a draft until a named reviewer checks it.
+
 ### Changed
 
+- **The protection contract and the pilot guide describe the current hooks.** Both still said the only enforcement was three Claude Code hooks that do not read the rules file. They now describe the four hooks on Claude Code, Codex and GitHub Copilot CLI, including the company-rules hook, as the README already did. The pilot guide's session-start step now says it was verified on Claude Code 2.1.326 and Codex CLI 0.169.0, and the contract says the server's opt-in sign-in mode is tested only with locally generated keys.
 - **The company-rules hook's block and ask messages are shorter. Not yet run on a host.** They now start `Policy rule \`id\`: ` in place of `Catpilot company rule \`id\`: `, and the reason after it reads `not an approved host`, `not an approved package registry`, `not an approved cloud account` or `force push or delete on a protected branch`, in place of a full sentence such as "this command deploys or publishes to a host the company has not approved". The rest is unchanged: the rule id, `Use instead:` with the company's alternative, the ask wording, and "If this exact command is intentional, run it yourself in your own terminal." The message still names no host, registry, account or branch and repeats nothing from the command. The pull-request check (`tools/pr_check.py`) keeps its own wording.
 
 ## [2026.11.19] — 2026-11-19

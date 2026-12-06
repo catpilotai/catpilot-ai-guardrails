@@ -112,7 +112,7 @@ Three different things get called "protection". This repository uses the narrow 
 
 It does not monitor anyone's work, send telemetry, block anything except through the documented hooks, scan repositories, certify compliance, or record training completion. An installed skill that is not loaded is not a control. A hook that is not configured is not a control.
 
-The full statement is the [protection contract](docs/PROTECTION_CONTRACT.md).
+The full statement is the [protection contract](docs/PROTECTION_CONTRACT.md). [Where it sits in a security stack](docs/PROTECTION_CONTRACT.md#where-it-sits-in-a-security-stack) covers what it adds next to an AI gateway, egress controls, CI scanning and device management, and what it leaves to them. A draft mapping to the NIST AI RMF and ISO/IEC 42001, not yet reviewed, is in [`docs/AI_GOVERNANCE_MAPPINGS.md`](docs/AI_GOVERNANCE_MAPPINGS.md).
 
 ## What's in the box
 
