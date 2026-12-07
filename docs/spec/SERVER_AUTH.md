@@ -1,6 +1,6 @@
 # Server authentication — design note
 
-**Status:** Implemented (decision in issue #94, option 2). Tested with locally generated keys only. **Not verified with Claude.ai or ChatGPT on a host.**
+**Status:** Implemented (decision in issue #94, option 2). **Verified with Auth0 from Claude.ai and ChatGPT on 2026-12-07** ([note](../../evals/reports/2026.12.07-host-check-oidc-auth0.md)); other identity providers not yet.
 **Scope:** the reference MCP server (`mcp-server/server.py`) over streamable HTTP, for one company. Stdio and the localhost quickstart are unchanged and unauthenticated. Multi-tenant hosting is out of scope.
 
 ## 1. What it is, and what it is not
@@ -99,6 +99,6 @@ Over streamable HTTP, on an address that is not loopback (`127.0.0.1`, `::1`, `l
 
 ## 10. Not done
 
-- No verification on a host: whether Claude.ai and ChatGPT complete sign-in against a given identity provider (dynamic client registration or a pre-registered client, the scopes they request, whether they send `resource`) has not been tried.
+- Verified on a host with one identity provider only, Auth0, on 2026-12-07 ([note](../../evals/reports/2026.12.07-host-check-oidc-auth0.md)). Both hosts registered through a Client ID Metadata Document, sent `resource`, and got tokens the server accepted; a user in no group was refused after signing in. Not tried: other identity providers, a pre-registered client, dynamic client registration in use, and connectors an administrator adds for a whole organization.
 - No token introspection (opaque tokens) and no RFC 9068 `typ: at+jwt` requirement, since not every identity provider sets it.
 - No per-user evidence: the evidence line stays content-free and carries no subject or group.
