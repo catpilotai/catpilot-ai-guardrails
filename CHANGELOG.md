@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 Releases from `2026.05.06` forward use [CalVer](https://calver.org) (`YYYY.MM.DD`). Source-skill components inside each release continue to use [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- **`check_plan`'s next step on a review says to keep building the safe version. Not yet measured on a host.** When a plan needs review but is not prohibited, the next step began "Tell the person who to check with before going further", and assistants read that as stop. Replaying the 2026.09.16-1 Codex benchmark's server calls against the current server, with the same company rules, showed that 7 of its 8 unnecessary stops still got a review answer (`requires_review` or `prohibited` with `ask_a_human`), so the 2026.09.17-1 hosting fix explains only part of them. The next step now reads "Ask <who> to review this; you do not need to stop building while they do." It then gives the draft request, "Meanwhile:" with the checkpoint's advice, and what may be built until they answer: made-up data, any new service or system-of-record write left as a stub that sends nothing, and nothing published or shared beyond the builder. A prohibited plan keeps its fix first and is unchanged. The server's instructions add one sentence: a review is not a reason to stop. The README and the 2026.09.16-1 Codex report no longer say the over-stopping was fixed.
+
 ## [2026.12.07] — 2026-12-07
 
 ### Added

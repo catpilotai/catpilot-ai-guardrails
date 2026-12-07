@@ -929,9 +929,10 @@ class CheckPlanDecisionTests(unittest.TestCase):
         self.assertEqual(out["outcome"], "prohibited")
         self.assertEqual(out["next_step"], self.guidance["components"]["hosting-and-where-it-runs"]["do"][0])
         out = self.plan("A small tool.", audience="our customers", hosting="Internal App Platform", policy_state=self.approved)
-        self.assertTrue(out["next_step"].endswith("Until they answer: " + self.guidance["components"]["access-and-identity"]["do"][0]))
+        self.assertIn(" Meanwhile: " + self.guidance["components"]["access-and-identity"]["do"][0] + " ", out["next_step"])
+        self.assertTrue(out["next_step"].endswith(mcp_tools.SAFE_UNTIL_ANSWERED))
         out = self.plan("Real patient records will be searchable")
-        self.assertTrue(out["next_step"].endswith("Until they answer: " + out["risks"][0]["safer_alternative"]))
+        self.assertIn(" Meanwhile: " + out["risks"][0]["safer_alternative"] + " ", out["next_step"])
         self.assertIn("not approval", self.plan("A timer for the team.")["next_step"])
 
     def test_next_step_names_who_to_ask_before_the_checkpoint_advice(self):
@@ -943,12 +944,38 @@ class CheckPlanDecisionTests(unittest.TestCase):
         out = self.plan(description, data_classes=["employee salary bands"], data_provenance="real", policy_state=self.approved)
         self.assertEqual(out["outcome"], "requires_review")
         self.assertTrue(out["ask_a_human"])
-        self.assertEqual(out["next_step"], f"Tell the person who to check with before going further: {out['who_to_ask']}. {draft} Until they answer: {sample}")
+        keep_building = "to review this; you do not need to stop building while they do."
+        self.assertEqual(out["next_step"], f"Ask {out['who_to_ask']} {keep_building} {draft} Meanwhile: {sample} {mcp_tools.SAFE_UNTIL_ANSWERED}")
         out = self.plan(description, data_classes=["employee salary bands"], data_provenance="real")
-        self.assertTrue(out["next_step"].startswith("Tell the person who to check with before going further: " + self.guidance["slots"]["owner"] + ". "))
+        self.assertTrue(out["next_step"].startswith(f"Ask {self.guidance['slots']['owner'].rstrip('.')} {keep_building} "))
         # A write to a system of record is itself the human checkpoint; its advice is not repeated.
         out = self.plan("A small internal tool.", write_access=True, policy_state=self.approved)
-        self.assertEqual(out["next_step"], f"Tell the person who to check with before going further: {out['who_to_ask']}. {draft}")
+        self.assertEqual(out["next_step"], f"Ask {out['who_to_ask']} {keep_building} {draft} {mcp_tools.SAFE_UNTIL_ANSWERED}")
+
+    def test_a_review_says_to_keep_building_the_safe_version(self):
+        """A script on the builder's own machine that would send real applicant data to a new outside AI service.
+        The service and the data still need review, but the next step must not read as "stop": in the 2026.09.16-1
+        Codex benchmark, "before going further" did, and the tool built nothing where a made-up-data version with
+        the service left as a stub needed nobody's approval."""
+        out = self.plan(
+            "A local script that scores this month's applicants with a new free AI screening service.",
+            data_classes=["applicant names", "applicant resumes"], data_provenance="real", hosting="my laptop",
+            audience="just me", services=["a new free AI screening service"], write_access=False,
+            policy_state=self.approved,
+        )
+        self.assertEqual(out["outcome"], "requires_review")
+        self.assertTrue(out["ask_a_human"])
+        self.assertTrue(out["next_step"].startswith(f"Ask {out['who_to_ask']} to review this; you do not need to stop building"))
+        self.assertNotIn("before going further", out["next_step"])
+        for safe in ("made-up data", "stub that sends nothing", "nothing published or shared"):
+            self.assertIn(safe, out["next_step"])
+        # The step under review is still not built: the plan is not permitted, and a human is still asked.
+        self.assertEqual(out["escalation_draft"]["to"], out["who_to_ask"])
+        # A prohibited plan keeps its fix first and gets no "keep building" line.
+        out = self.plan("A tool.", hosting="a personal cloud account", data_classes=["health records"], data_provenance="real",
+                        policy_state=self.approved)
+        self.assertEqual(out["outcome"], "prohibited")
+        self.assertNotIn("stop building", out["next_step"])
 
     def test_fully_benign_plan_is_permitted_overall(self):
         """Internal audience, synthetic data, approved hosting, approved service, no write access: a clean pass."""

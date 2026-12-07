@@ -346,7 +346,7 @@ class CheckPlanTests(ServerCase):
         self.assertTrue(out["ask_a_human"])
         self.assertEqual(out["escalation_draft"]["to"], name)
         if outcome != "prohibited":
-            self.assertTrue(out["next_step"].startswith(f"Tell the person who to check with before going further: {name.rstrip('.')}. "))
+            self.assertTrue(out["next_step"].startswith(f"Ask {name.rstrip('.')} to review this; "))
 
     def assertOwner(self, out, owner=OWNER, key=True):
         self.assertEqual(out["who_to_ask"], owner)
@@ -410,7 +410,7 @@ class CheckPlanTests(ServerCase):
         self.assertOwner(out)
         self.assertTrue(out["escalation_draft"]["mailto_url"].startswith(f"mailto:{OWNER}?subject="))
         self.assertEqual(out["escalation_draft"]["intake_url"], "https://intranet.example.org/security/intake")
-        self.assertTrue(out["next_step"].startswith(f"Tell the person who to check with before going further: {OWNER}. "))
+        self.assertTrue(out["next_step"].startswith(f"Ask {OWNER} to review this; "))
         out = self.plan(hosting="a personal cloud account", data_classes=["health records"], data_provenance="real")
         self.assertEqual(out["outcome"], "prohibited")
         self.assertOwner(out)
