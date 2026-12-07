@@ -1224,7 +1224,8 @@ class WorkflowTemplateTests(unittest.TestCase):
 
         def block(text: str) -> list:
             lines = text.splitlines()
-            start = lines.index("pyyaml==6.0.3 \\")
+            # Whatever version is pinned: both files must carry the same pin and hashes.
+            start = next(i for i, line in enumerate(lines) if line.startswith("pyyaml==") and line.endswith(" \\"))
             end = start + 1
             while end < len(lines) and lines[end].startswith("    --hash="):
                 end += 1

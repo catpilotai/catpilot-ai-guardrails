@@ -1,4 +1,4 @@
-# Weekly update proposals for the pinned GitHub Actions SHAs and the hash-locked dev requirements.
+# Update proposals: weekly for the pinned GitHub Actions SHAs, monthly for the hash-locked dev requirements.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -9,10 +9,12 @@ updates:
       github-actions:
         patterns:
           - "*"
+  # Monthly, with the release: a pip update also needs the pull-request check's own PyYAML pin
+  # (deploy/ci/requirements-pr-check.txt) and a regeneration with the uv command in requirements-dev.txt.
   - package-ecosystem: pip
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       python:
         patterns:

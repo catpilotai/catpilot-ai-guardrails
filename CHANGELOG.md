@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 Releases from `2026.05.06` forward use [CalVer](https://calver.org) (`YYYY.MM.DD`). Source-skill components inside each release continue to use [SemVer](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- **Dev and server dependencies: PyYAML 6.0.3 → 6.0.4 and PyJWT 2.14.0 → 2.15.1.** `requirements-dev.txt` is regenerated with its own `uv pip compile --universal` command, so its platform markers stay. The pull-request check's hash-pinned PyYAML (`deploy/ci/requirements-pr-check.txt`), the nightly eval workflow and the host-check instructions move with it. `tests/test_pr_check.py` now compares whatever PyYAML pin the two files carry, so a future upgrade needs no test edit. Dependabot's pip updates move to monthly, matching the release cadence; it regenerated the lock without the markers, and could not update the pull-request check's pin.
+- **CI: `actions/setup-node` 7.1.0 → 7.2.0** (#179), pinned by SHA.
+
 ## [2026.12.07-1] — 2026-12-07
 
 ### Changed
