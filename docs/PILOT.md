@@ -23,7 +23,12 @@ Claude.ai and ChatGPT reach a server only as a remote connector over HTTPS. The 
 2. **Have a named person approve them.** Set `owner`, `reviewed_on`, and `expires_on`, then run `python tools/validate_overlay.py <file>`. The validator checks structure, expiry, and that nothing secret or incident-shaped is in the file; whether the listed items are really approved is the reviewer's call.
 3. **Connect the tools.** For the hosted route, an admin connects the company link from Catpilot in each tool. For the self-hosted route, follow the quickstart's two `mcp add` commands on each participant's machine, or roll them out with [`docs/DEPLOY_ORG.md`](DEPLOY_ORG.md). On Claude Code and Codex, `deploy/org/install.sh --overlay <rules file>` also puts the rules in front of the model at every session start, with no lookup, and says when they have expired: advice, not enforcement; verified on Claude Code 2.1.326 and Codex CLI 0.169.0 on macOS ([details](DEPLOY_ORG.md#company-rules-at-session-start-on-claude-code), [status](DEPLOY_ORG.md#verification-status)).
 4. **Optional: turn on enforcement.** `deploy/org/install.sh` installs the hooks for Claude Code, Codex and GitHub Copilot CLI ([`docs/DEPLOY_ORG.md`](DEPLOY_ORG.md)). Three stop specific accidents: literal credentials in commands and file writes, and high-blast-radius commands. With `--overlay` and an `enforcement` section in your rules file, the fourth applies your own rules: a force push to a branch you protect, or a deploy host, package registry or cloud account you have not approved. Start each new rule in `monitor`, which blocks nothing and counts what it would have stopped, then move it to `ask` or `block` ([company enforcement rules](DEPLOY_ORG.md#company-enforcement-rules)). If your claude.ai organization also sets Claude Code managed settings, add `"managedSourcesBehavior": "merge"` there, or Claude Code skips the file and the hooks do not run ([details](DEPLOY_ORG.md#when-your-organization-also-uses-claudeai-managed-settings)). Run `/status` on one machine to check.
-5. **Turn on the evidence log.** For self-hosted servers and hooks, set `CATPILOT_EVIDENCE_LOG` (the managed settings example writes to `~/.catpilot-guardrails/evidence.jsonl`). The hosted route records which tool was called, its outcome, and the topics involved. Neither records what people typed.
+5. **Turn on the evidence log, and decide now how you will collect it.** For self-hosted servers and hooks, set `CATPILOT_EVIDENCE_LOG` (the managed settings example writes to `~/.catpilot-guardrails/evidence.jsonl`). The hosted route records which tool was called, its outcome, and the topics involved. Neither records what people typed. With five to twenty machines, don't plan on gathering files by hand each week:
+   - **Hook decisions** (`deny`, `ask`, `would_deny`): set `CATPILOT_EVIDENCE_HTTPS` to a collector you run, and each machine posts them as they happen. That is the loop for moving a rule from `monitor` to `block`.
+   - **Rule lookups and session starts** are not forwarded. With the signed-in server, every lookup lands in that one server's log. Otherwise, collect the per-person files with your device-management tooling.
+   - **Optional:** `CATPILOT_EVIDENCE_CHAIN=1` makes an edited file detectable, and `tools/evidence_export.py` converts logs to OCSF or ECS for a SIEM.
+
+   Forwarding, the chain and the export are tested offline only, not yet against a real collector or SIEM. Settings: [the evidence log](DEPLOY_ORG.md#the-evidence-log).
 6. **Agree the measures and the exit criteria** below before anyone starts, and write them down.
 
 ## Weeks 1–3: run it
@@ -32,7 +37,7 @@ People build as they normally would. The assistant consults the rules when a pla
 
 Collect three things as you go:
 
-- **Evidence-log counts.** Run `python tools/evidence_summary.py <log files>` weekly. It reports:
+- **Evidence-log counts.** Run `python tools/evidence_summary.py <log files>` weekly on what you collected: the forwarded lines and the gathered files. It reports:
   - `check_plan` calls and their outcomes (`permitted`, `requires_review`, `prohibited`, `unknown`);
   - how often a person was asked to look (`ask_a_human`);
   - how often the rules had no answer (`unknown_policy`), which shows where your rules have gaps;

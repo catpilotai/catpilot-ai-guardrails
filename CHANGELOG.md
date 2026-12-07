@@ -8,6 +8,7 @@ Releases from `2026.05.06` forward use [CalVer](https://calver.org) (`YYYY.MM.DD
 
 ### Changed
 
+- **The pilot guide says how to collect the evidence log from five to twenty machines.** Step 5 now covers the hooks' `deny`, `ask` and `would_deny` lines, which `CATPILOT_EVIDENCE_HTTPS` forwards to a collector you run (the loop for moving a rule from `monitor` to `block`). Rule lookups and session starts are not forwarded: they land in the signed-in server's one log, or are collected from each machine. It also covers the optional hash chain and OCSF/ECS export, and keeps the caveat that none of these has been run against a real collector or SIEM. An outside audit had read the guide as offering no central collection.
 - **Dev and server dependencies: PyYAML 6.0.3 → 6.0.4 and PyJWT 2.14.0 → 2.15.1.** `requirements-dev.txt` is regenerated with its own `uv pip compile --universal` command, so its platform markers stay. The pull-request check's hash-pinned PyYAML (`deploy/ci/requirements-pr-check.txt`), the nightly eval workflow and the host-check instructions move with it. `tests/test_pr_check.py` now compares whatever PyYAML pin the two files carry, so a future upgrade needs no test edit. Dependabot's pip updates move to monthly, matching the release cadence; it regenerated the lock without the markers, and could not update the pull-request check's pin.
 - **CI: `actions/setup-node` 7.1.0 → 7.2.0** (#179), pinned by SHA.
 
