@@ -197,8 +197,10 @@ def create_server(
           "value_in_generated_artifacts": false}. The name must be an uppercase environment-variable
           identifier. This form accepts no secret value. Both boolean flags are required: true is
           prohibited, while a local runtime environment lookup alone is neither model context nor a
-          generated artifact. Describe actual secret material as a data_classes item so the
-          conservative credential checks apply.
+          generated artifact. A key the app reads at run time from an environment variable or a
+          secret store belongs here, by name; it is not a reason to stop. Describe actual secret
+          material, a value that would be typed, pasted, or written into code or a file, as a
+          data_classes item so the conservative credential checks apply.
         - write_access: true if it writes to a system of record (CRM, ERP, HR, finance, tickets, the
           production database), false if it only reads or writes to its own store.
 
