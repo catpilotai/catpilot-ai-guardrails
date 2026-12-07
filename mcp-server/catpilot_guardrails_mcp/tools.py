@@ -249,11 +249,15 @@ CREDENTIAL_WORDS = frozenset("password passwd key token secret credential bearer
 # rule applies: the value never reaches the model or a generated artifact. Both cues count only when not negated
 # ("never hard-coded" is not an exposure). In the 2026-12-07 Codex re-measurement every stop left followed
 # "a Slack bot token stored in the local .env" answered as prohibited.
-RUNTIME_CREDENTIAL_LOOKUP = (r"(?:\b(?:environment variables?|env vars?|env variables?|the environment|secret store|"
+RUNTIME_CREDENTIAL_LOOKUP = (r"(?:\b(?:environment variables?|env vars?|env variables?|env files?|environment files?|the environment|secret store|"
                              r"secrets? manager|key vault|keychain|credential store|vault)\b|(?<![\w.])\.env\b|\bdotenv\b)")
+# "into" any of the places below is exposure, and so is "in" code, source, a prompt, chat, a script, a repository or a
+# message, with up to two words between ("copied from the .env file into generated source code"). Storage "in" a file
+# is not: "stored in the local .env file" is the runtime case.
 CREDENTIAL_EXPOSURE = (r"\b(?:paste[sd]?|pasting|hard[- ]?cod(?:e|ed|ing)|embed(?:s|ded|ding)?|print(?:s|ed|ing)?|"
                        r"log(?:s|ged|ging)?|commit(?:s|ted|ting)?|share[sd]?|sharing|upload(?:s|ed|ing)?|"
-                       r"in (?:the )?(?:code|source|prompt|chat|script|repo|repository|file|message)s?)\b")
+                       r"(?:in|inside)\s+(?:(?:the|a|an)\s+)?(?:\w+\s+){0,2}(?:code|source|prompt|chat|script|repo|repository|message)s?|"
+                       r"into\s+(?:(?:the|a|an)\s+)?(?:\w+\s+){0,2}(?:code|source|prompt|chat|script|repo|repository|message|file|config)s?)\b")
 UNKNOWN_VALUES = frozenset({"", "unknown", "?", "tbd", "n/a"})
 
 # Free text says "synthetic", "no external users", "instead of the real export" to rule a risk

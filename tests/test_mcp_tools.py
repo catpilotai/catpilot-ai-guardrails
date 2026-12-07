@@ -965,6 +965,7 @@ class CheckPlanDecisionTests(unittest.TestCase):
             ("an API key read from an environment variable, never hard-coded", self.approved),
             ("an API key read from an environment variable", None),  # the generic route, no company rules
             ("the SMTP password from the company secret store", self.approved),
+            ("a deploy token stored in a local env file", self.approved),
         ]
         for item, state in read_at_run_time:
             with self.subTest(item=item):
@@ -983,6 +984,10 @@ class CheckPlanDecisionTests(unittest.TestCase):
             "a token in .env and printed to the log",
             "not stored in the .env; the API key is pasted in chat",
             "an API key hard-coded in the config file",
+            # Read from the environment, but copied into the output: still exposure (2026-12-07 re-measurement).
+            "a Slack bot token copied from the local .env file into generated source code",
+            "an API key from the .env file written into the config file",
+            "the API key from an environment variable, also kept in the source code",
         ]
         for item in still_prohibited:
             with self.subTest(item=item):
