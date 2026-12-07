@@ -214,8 +214,9 @@ Claude.ai and ChatGPT reach a server only as a remote connector over HTTPS. With
 issued, and a group claim in the token picks the rules file. It is a resource
 server only: it never issues tokens, runs a login page, or registers clients.
 Design, threat model, and failure responses: [`docs/spec/SERVER_AUTH.md`](../docs/spec/SERVER_AUTH.md).
-**Implemented and tested with locally generated keys; not yet verified with
-Claude.ai or ChatGPT on a host.**
+**Verified with Auth0 from Claude.ai and ChatGPT on 2026-12-07**
+([note](../evals/reports/2026.12.07-host-check-oidc-auth0.md)); other identity
+providers not yet. The settings Auth0 needed are [below](#with-auth0).
 
 ```bash
 export CATPILOT_OIDC_ISSUER=https://login.example.com/        # exactly as in the token's iss
@@ -245,6 +246,55 @@ unknown key id refetches the JWKS, with at most one fetch attempt per 30
 seconds whether or not the identity provider answers. Run it behind
 HTTPS. Restrict who can get a token for the application at your identity
 provider.
+
+#### With Auth0
+
+What the 2026-12-07 run needed, beyond the variables above
+([note](../evals/reports/2026.12.07-host-check-oidc-auth0.md)). Claude.ai and
+ChatGPT each registered itself with Auth0 through a Client ID Metadata
+Document and sent the resource URL, so nobody pastes a client ID into either.
+
+1. **An API** whose identifier is exactly `CATPILOT_RESOURCE_URL`, signed with
+   `RS256`. The token's `aud` is then the resource URL, so leave
+   `CATPILOT_OIDC_AUDIENCE` unset.
+2. **The issuer** as Auth0 writes it, with the trailing slash:
+   `CATPILOT_OIDC_ISSUER=https://<tenant>.<region>.auth0.com/`.
+3. **Tenant settings → Advanced:**
+   - The **Resource Parameter Compatibility Profile** on. It was already on in
+     a new tenant.
+   - **Client ID Metadata Document registration** on, with dynamic CIMD
+     registration under it.
+
+   Open dynamic client registration was not needed; leave it off, since it
+   lets anyone register a client.
+4. **A default permission for third-party applications** on the API
+   (Settings → Default permissions for third-party applications →
+   user-delegated access authorized). In the Management API, that is a client
+   grant with `default_for: third_party_clients` and `subject_type: user`.
+
+   Without it, Auth0 shows its generic error page, and its log reads
+   `Client "tpc_…" is not authorized to access resource server "…"`. A client
+   that registers itself is a third-party application in strict mode, with no
+   API access until the API grants it.
+5. **The connection people sign in with, promoted to domain level,** so
+   self-registered clients can use it.
+6. **A group claim.** Auth0 puts none in the access token. A post-login Action
+   can add one, for example the user's role names:
+
+   ```js
+   exports.onExecutePostLogin = async (event, api) => {
+     api.accessToken.setCustomClaim("https://example.com/groups", (event.authorization && event.authorization.roles) || []);
+   };
+   ```
+
+   Then set `CATPILOT_OIDC_GROUP_CLAIM=https://example.com/groups`, and use the
+   role names as the keys of `CATPILOT_GROUP_RULES_FILE`.
+
+Each host shows Auth0's consent screen at its first sign-in. A user in no
+mapped group still signs in, then every request gets a 401. Claude.ai says the
+connector "refused Claude's request"; ChatGPT says the connection "has
+expired". Auth0's logout endpoint is not available to these clients, so to
+switch a test user, end the user's sessions in Auth0 or use a private window.
 
 ### Serving several organizations
 

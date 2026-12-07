@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-11-20. This page lists what is shipped, what we are building next, and what is parked until someone asks for it. "Shipped" means merged and tested in CI. Where something has not yet been run on a real host, identity provider or SIEM, the entry says so; [`CHANGELOG.md`](../CHANGELOG.md) has the detail, and the [verification status](DEPLOY_ORG.md#verification-status) table has dates and notes for each host check.
+Updated 2026-12-07. This page lists what is shipped, what we are building next, and what is parked until someone asks for it. "Shipped" means merged and tested in CI. Where something has not yet been run on a real host, identity provider or SIEM, the entry says so; [`CHANGELOG.md`](../CHANGELOG.md) has the detail, and the [verification status](DEPLOY_ORG.md#verification-status) table has dates and notes for each host check.
 
 To ask for a parked item, comment on its issue. That is how parked work gets picked up.
 
@@ -16,21 +16,20 @@ To ask for a parked item, comment on its issue. That is how parked work gets pic
 | Windows | The hooks run on Windows, with a PowerShell reader | not yet |
 | Install | One command per OS (`deploy/org/install.sh`, `install.ps1`), which proves and records the hooks' Python and, on macOS and Linux, places the hooks as one file with a recorded SHA-256 (#158); `verify` and `uninstall` | macOS yes (2026-11-19, with a user-owned Python accepted through the override); Linux in CI; Windows not yet |
 | Reference MCP server | `get_guidance`, `check_plan`, `get_template`, `list_approved`; Claude.ai and ChatGPT connectors | yes (2026-09-28) |
-| Server sign-in | Opt-in OIDC mode (`--auth oidc`) for Claude.ai and ChatGPT | not yet, needs an identity provider |
+| Server sign-in | Opt-in OIDC mode (`--auth oidc`) for Claude.ai and ChatGPT | Auth0 yes, from Claude.ai and ChatGPT (2026-12-07, [note](../evals/reports/2026.12.07-host-check-oidc-auth0.md)); Entra ID and Okta not yet |
 | Gateway export | Company rules as generic JSON (`validate_overlay.py export`) | experimental |
 | Evidence | Versioned evidence schema, OCSF and ECS export, an opt-in hash chain, and HTTPS forwarding | not yet against a real SIEM |
 | Project policy | [Stability](STABILITY.md), [support](../SUPPORT.md), governance, monthly stable releases; the first is [2026.11.19](https://github.com/catpilotai/catpilot-ai-guardrails/releases/tag/2026.11.19) (#101) | n/a |
 
 ## Next
 
-| Item | Issue |
-|---|---|
-| Sign-in mode tested against a real identity provider | #94 |
+Nothing is scheduled. The last item, the sign-in mode checked against a real identity provider (#94), was verified with Auth0 on 2026-12-07.
 
 ## Parked until requested
 
 | Item | Why parked | Issue |
 |---|---|---|
+| Sign-in mode with Entra ID or Okta, and connectors an administrator adds for the whole organization | Each needs a tenant or workspace to check against; the Auth0 run covers the server and both hosts | n/a |
 | Windows company rules in the installer (`-Overlay`), the Windows host check and PowerShell hardening | Waiting for a Windows customer | #156, #141–#143 |
 | Admin-settings guides for Lovable, Replit, Bolt and v0 | Each needs an admin account on that tool to check against | #154 |
 | Hook hardening: crafted shell spellings the parser misreads | Fixed when a real case shows up | #144–#148, #160 |
