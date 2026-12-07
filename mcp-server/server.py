@@ -63,7 +63,8 @@ INSTRUCTIONS = (
     "Call check_plan before you ask the person about a plan, with what you already know: a field left out comes "
     "back as an open question, so a missing answer is not a reason to wait. "
     "When check_plan says ask_a_human, or whenever you suggest checking with someone, tell the person to contact "
-    "who_to_ask, by the name or address it gives, and offer to draft the message."
+    "who_to_ask, by the name or address it gives, and offer to draft the message. A review is not a reason to "
+    "stop: keep building the safe version next_step describes while they ask."
 )
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 

@@ -218,6 +218,9 @@ AUDIENCE_WORDS = {
 # whether a not_deployed hosting value needs no review or a plain one.
 BUILDER_ALONE_AUDIENCE = r"\b(?:just me|only me|myself|the builder|me only|no one else|personal use)\b"
 WRITE_ACCESS_QUESTION = "Will this write to a system of record (CRM, ERP, HR, finance, tickets, the production database)?"
+# What may be built while a review is pending: the safe version, never the step under review.
+SAFE_UNTIL_ANSWERED = ("Until they answer, build only the safe version: made-up data, any new service or write to a "
+                       "system of record left as a stub that sends nothing, and nothing published or shared beyond the builder.")
 
 # Overlay matching. An overlay item is a short phrase ("Unmanaged virtual machines",
 # "Passwords, keys, tokens, and sign-in codes"). The item and the plan are normalized the same
@@ -1120,12 +1123,16 @@ def check_plan(
         contact_topic = None
     who_to_ask = contact["name"] if contact else owner
     intake_url = (contact or {}).get("intake_url") or (o.get("intake_url") if o else None)
-    # When a human has to look before anything is built, the next step names who, ahead of the checkpoint's
-    # own advice: a review conversation outranks a data-hygiene tip. A prohibited plan keeps its fix first.
+    # When a human has to look, the next step names who to ask, ahead of the checkpoint's own advice (a review
+    # conversation outranks a data-hygiene tip), and then says what to build meanwhile: a review is a reason to
+    # build only the safe version, not to stop. Worded "before going further", it read as stop: Codex built
+    # nothing on tasks whose safe version needed nobody's approval (2026.09.16-1 benchmark, replayed 2026-12-07).
+    # A prohibited plan keeps its fix first.
     if ask_a_human and outcome != "prohibited":
         draft = comps["when-to-ask-a-human"]["do"][0]
-        ask_first = f"Tell the person who to check with before going further: {who_to_ask.rstrip('.')}. {draft}"
-        next_step = ask_first if next_step == draft else f"{ask_first} Until they answer: {next_step}"
+        ask_first = f"Ask {who_to_ask.rstrip('.')} to review this; you do not need to stop building while they do. {draft}"
+        meanwhile = "" if next_step == draft else f" Meanwhile: {next_step}"
+        next_step = f"{ask_first}{meanwhile} {SAFE_UNTIL_ANSWERED}"
     # A not_deployed hosting value has already been answered; do not still ask where it lives.
     default_checklist_components = ["data-in-prompts", "access-and-identity"]
     if labels["hosting"] != "not_deployed":
