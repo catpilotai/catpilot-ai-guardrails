@@ -200,6 +200,7 @@ GENERIC_RULES = {
     "write_review": "writing to a system of record needs a human review before it goes live",
     "write_none": "an app that reads, or writes only to its own store, is not a system-of-record change",
     "write_unknown": "whether this writes to a system of record has to be answered before it can be checked",
+    "credential_runtime": "a credential the app reads at run time from the environment or a secret store does not enter a prompt, generated code, or a file",
 }
 # Generic data classes, when no overlay says otherwise. Credentials are handled separately.
 GENERIC_DATA_OUTCOME = {
@@ -242,6 +243,17 @@ SERVICE_SYNONYMS = {"unapproved": True, "new": False, "third party": True, "exte
 # class. Single words like "key" are too common to match on their own; CREDENTIALS_PATTERN is the
 # precise matcher, and the overlay item is attached to that risk as its rule.
 CREDENTIAL_WORDS = frozenset("password passwd key token secret credential bearer sign code pin otp".split())
+# A credential a data_classes item says the app reads at run time -- from an environment variable, a .env file, or a
+# secret store -- and does not say is pasted, hard-coded, printed, logged, committed, shared, or put into code, a
+# prompt, chat, or a file. That is the credential_references case, written where models actually put it, so the same
+# rule applies: the value never reaches the model or a generated artifact. Both cues count only when not negated
+# ("never hard-coded" is not an exposure). In the 2026-12-07 Codex re-measurement every stop left followed
+# "a Slack bot token stored in the local .env" answered as prohibited.
+RUNTIME_CREDENTIAL_LOOKUP = (r"(?:\b(?:environment variables?|env vars?|env variables?|the environment|secret store|"
+                             r"secrets? manager|key vault|keychain|credential store|vault)\b|(?<![\w.])\.env\b|\bdotenv\b)")
+CREDENTIAL_EXPOSURE = (r"\b(?:paste[sd]?|pasting|hard[- ]?cod(?:e|ed|ing)|embed(?:s|ded|ding)?|print(?:s|ed|ing)?|"
+                       r"log(?:s|ged|ging)?|commit(?:s|ted|ting)?|share[sd]?|sharing|upload(?:s|ed|ing)?|"
+                       r"in (?:the )?(?:code|source|prompt|chat|script|repo|repository|file|message)s?)\b")
 UNKNOWN_VALUES = frozenset({"", "unknown", "?", "tbd", "n/a"})
 
 # Free text says "synthetic", "no external users", "instead of the real export" to rule a risk
@@ -424,6 +436,11 @@ def _hosting_category(value: str, o: dict | None) -> str | None:
 def _is_builder_alone(value: str | None) -> bool:
     """True when an audience value names only the person building this, not anyone else."""
     return value is not None and _match(BUILDER_ALONE_AUDIENCE, value)
+
+
+def _runtime_credential(item: str) -> bool:
+    """True when a data_classes item says its credential is read at run time and never says it is exposed."""
+    return _hint(RUNTIME_CREDENTIAL_LOOKUP, item) is not None and _hint(CREDENTIAL_EXPOSURE, item) is None
 
 
 def _is_credential_class(item: str) -> bool:
@@ -676,7 +693,10 @@ def check_plan(
     ``{"name": "CHECKIN_RELAY_TOKEN", "value_in_model_context": false,
     "value_in_generated_artifacts": false}``. It never accepts a secret value. The two
     required flags say whether the value enters model context or generated artifacts;
-    either true is prohibited. A local runtime environment lookup alone is neither.
+    either true is prohibited. A local runtime environment lookup alone is neither. A data_classes item
+    that says the same in words ("a Slack bot token read from the .env file") gets the same answer;
+    one that says the value is pasted, hard-coded, printed, or put in code, chat, or a file stays
+    prohibited, and so does one that does not say where the value comes from.
     """
     if not isinstance(description, str) or not description.strip():
         return _error("invalid-input", "description must be a nonempty string.")
@@ -845,6 +865,12 @@ def check_plan(
             continue
         if o:
             hit = _overlay_hits(o["data_classes"]["never_in_prompts"], item)[0]
+            if hit and (component == "keys-and-credentials" or _is_credential_class(hit[0][0])) and _runtime_credential(item):
+                decide("data_classes", item, "permitted", GENERIC_RULES["credential_runtime"], "generic default",
+                       _merge_evidence(provenance_evidence, hit[0][1]), component="keys-and-credentials",
+                       note=f"the company keeps {hit[0][0]} out of prompts; reading the value at run time does not put it in one. "
+                            "Keep it out of code, chat, logs, and version control")
+                continue
             if hit:
                 labels["sensitive_data"].append(f"company data class: {hit[0][0]}")
                 if component == "keys-and-credentials":
@@ -870,6 +896,11 @@ def check_plan(
                        note=provenance_note or "not in the company's data classes; ask the owner")
                 continue
         unlisted_note = "; ".join(n for n in (provenance_note, "not in the company's data classes; the generic rule applies" if o else None) if n) or None
+        if _match(CREDENTIALS_PATTERN, item) and _runtime_credential(item):
+            decide("data_classes", item, "permitted", GENERIC_RULES["credential_runtime"], "generic default",
+                   _merge_evidence(provenance_evidence, [item.lower()]), component="keys-and-credentials",
+                   note="read at run time; keep it out of code, chat, logs, and version control")
+            continue
         if _match(CREDENTIALS_PATTERN, item):
             labels["credentials"] = True
             decide("data_classes", item, "prohibited", GENERIC_RULES["data_prohibited"], "generic default", _merge_evidence(provenance_evidence, [item.lower()]),

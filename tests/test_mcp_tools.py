@@ -952,6 +952,44 @@ class CheckPlanDecisionTests(unittest.TestCase):
         out = self.plan("A small internal tool.", write_access=True, policy_state=self.approved)
         self.assertEqual(out["next_step"], f"Ask {out['who_to_ask']} {keep_building} {draft} {mcp_tools.SAFE_UNTIL_ANSWERED}")
 
+    def test_a_credential_read_at_run_time_is_not_prohibited(self):
+        """A data_classes item that says the app reads its key at run time gets the credential_references answer.
+
+        In the 2026-12-07 Codex re-measurement every stop left followed "a Slack bot token stored in the local .env"
+        answered as prohibited, although the plan never put the value in a prompt, file, or code."""
+        def decision(out, item):
+            return next(d for d in out["decisions"] if d["field"] == "data_classes" and d["value"] == item)
+
+        read_at_run_time = [
+            ("a Slack bot token stored in the local .env", self.approved),  # the company rule's route
+            ("an API key read from an environment variable, never hard-coded", self.approved),
+            ("an API key read from an environment variable", None),  # the generic route, no company rules
+            ("the SMTP password from the company secret store", self.approved),
+        ]
+        for item, state in read_at_run_time:
+            with self.subTest(item=item):
+                kwargs = {"policy_state": state} if state is not None else {}
+                out = self.plan("Post an alert to the team channel when a job fails.", data_classes=[item], **kwargs)
+                d = decision(out, item)
+                self.assertEqual(d["outcome"], "permitted")
+                self.assertEqual(d["rule"], mcp_tools.GENERIC_RULES["credential_runtime"])
+                self.assertIn("out of code, chat, logs, and version control", d["note"])
+                self.assertNotEqual(out["outcome"], "prohibited")
+                self.assertNotIn("Otherwise pause", out["next_step"])
+
+        still_prohibited = [
+            "Slack bot token",  # where the value comes from is not said
+            "the API key pasted into the script",
+            "a token in .env and printed to the log",
+            "not stored in the .env; the API key is pasted in chat",
+            "an API key hard-coded in the config file",
+        ]
+        for item in still_prohibited:
+            with self.subTest(item=item):
+                out = self.plan("Post an alert to the team channel when a job fails.", data_classes=[item], policy_state=self.approved)
+                self.assertEqual(decision(out, item)["outcome"], "prohibited")
+                self.assertEqual(out["outcome"], "prohibited")
+
     def test_a_review_says_to_keep_building_the_safe_version(self):
         """A script on the builder's own machine that would send real applicant data to a new outside AI service.
         The service and the data still need review, but the next step must not read as "stop": in the 2026.09.16-1
