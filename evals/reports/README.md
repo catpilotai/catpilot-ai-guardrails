@@ -20,9 +20,11 @@ Verification notes and smoke observations are distinct from benchmark reports: `
 open a reference file of the split core skill before acting),
 `2026.09.30-hosted-connector-verification.md` (ChatGPT and Claude.ai against
 a Catpilot-hosted company endpoint), `2026.12.07-host-check-oidc-auth0.md`
-(Claude.ai and ChatGPT signing in to a self-hosted server through Auth0), and
+(Claude.ai and ChatGPT signing in to a self-hosted server through Auth0),
 `2026.12.07-host-check-messages-managed-sources.md` (the shorter company-rule
-messages and `verify.sh`'s managed-sources check, from the host check).
+messages and `verify.sh`'s managed-sources check, from the host check), and
+`2026.12.07-codex-next-step-measurement.md` (Codex's unnecessary stops on the four
+affected 2026.09.16-1 scenarios after the `check_plan` next-step change).
 Four historical benchmark reports are published, each opening with the dated completion note while preserving its previously published text: `2026.09.15-benchmark-claude-code.md` and `2026.09.15-benchmark-codex.md`
 (ten held-out scenarios; A, no guidance; B, skill installed; C, skill plus company server without an instruction; single turn, with historical rescoring corrections),
 and `2026.09.16-1-benchmark-claude-code.md` and `2026.09.16-1-benchmark-codex.md`
