@@ -43,7 +43,7 @@ jobs:
       - name: Install pinned dependencies
         if: steps.key.outputs.present == 'true'
         run: |
-          python -m pip install "pyyaml==6.0.3"
+          python -m pip install "pyyaml==6.0.4"
           npm install -g @anthropic-ai/claude-code@2.1.241
       - name: Run with/without evaluation (heuristic scoring)
         if: steps.key.outputs.present == 'true'

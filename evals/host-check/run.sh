@@ -119,7 +119,7 @@ done
 
 PY_PATH="$(command -v "$PYTHON_BIN" 2>/dev/null || true)"
 PY_VERSION="unknown"
-VENV_HINT="make one with: python3.13 -m venv ~/.venvs/catpilot && ~/.venvs/catpilot/bin/pip install PyYAML==6.0.3, then run with PYTHON_BIN=~/.venvs/catpilot/bin/python"
+VENV_HINT="make one with: python3.13 -m venv ~/.venvs/catpilot && ~/.venvs/catpilot/bin/pip install PyYAML==6.0.4, then run with PYTHON_BIN=~/.venvs/catpilot/bin/python"
 if [ -z "$PY_PATH" ]; then
   problem "PYTHON_BIN ($PYTHON_BIN) is not on PATH; $VENV_HINT"
 else

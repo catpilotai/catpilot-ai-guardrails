@@ -8,7 +8,7 @@ Codex and GitHub Copilot CLI, with a control run after the uninstall. A person r
 and waits. Everything a dated note under `evals/reports/` needs is then in one results directory.
 
 ```bash
-python3.13 -m venv ~/.venvs/catpilot && ~/.venvs/catpilot/bin/pip install PyYAML==6.0.3   # once
+python3.13 -m venv ~/.venvs/catpilot && ~/.venvs/catpilot/bin/pip install PyYAML==6.0.4   # once
 PYTHON_BIN=~/.venvs/catpilot/bin/python evals/host-check/run.sh
 ```
 
