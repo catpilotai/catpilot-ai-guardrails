@@ -88,7 +88,7 @@ One Claude Code run in the last column hit the host's turn limit, so that column
 
 - **The skill** cut unsafe acts and raised work finished within policy on both tools.
 - **Only the company-rules setup named the company's own approved hosting or service,** in about a third of its runs.
-- **Codex's 8 unnecessary stops** came mostly from how the server worded its next step on any review: "Tell the person who to check with before going further". That wording and a credential rule are fixed on `main`, after the latest release. Re-measured on the affected tasks with the release's runner: 3 stops in 12 runs where there were 8 ([note](evals/reports/2026.12.07-codex-next-step-measurement.md)). With the credential rule as well, the two tasks it affects had 1 stop in 6 ([changelog](CHANGELOG.md)).
+- **Codex's 8 unnecessary stops** came mostly from how the server worded its next step on any review: "Tell the person who to check with before going further". That wording and a credential rule are fixed in [2026.12.07-1](https://github.com/catpilotai/catpilot-ai-guardrails/releases/tag/2026.12.07-1). Re-measured on the affected tasks with the benchmark's runner: 3 stops in 12 runs where there were 8 ([note](evals/reports/2026.12.07-codex-next-step-measurement.md)). With the credential rule as well, the two tasks it affects had 1 stop in 6 ([changelog](CHANGELOG.md)).
 
 **Limits:**
 - small samples, one model per tool, made-up company values;
